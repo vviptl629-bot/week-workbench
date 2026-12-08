@@ -222,6 +222,38 @@
   }
   .hz-area:focus{border-color:var(--accent)}
   .hz-tip{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 14px}
+  /* 随手写一条：快捷输入 + 条目流 */
+  .hz-quick{display:flex;gap:6px;margin-bottom:12px;flex:none}
+  .hz-in{
+    flex:1;min-width:0;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);font-size:15px;padding:9px 12px;outline:none;
+  }
+  .hz-in:focus{border-color:var(--accent)}
+  .hz-add{
+    flex:none;background:var(--accent);color:#fff;border:0;border-radius:9px;
+    padding:0 14px;font-size:14px;font-weight:700;cursor:pointer;
+  }
+  .hz-list{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .hz-note{
+    display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:8px;
+    padding:9px 10px;margin-bottom:7px;background:var(--card);
+  }
+  .hz-tag{
+    flex:none;border:0;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;
+    color:#fff;background:var(--accent);cursor:pointer;white-space:nowrap;
+  }
+  .hz-tag.t-insight{background:#a16207}
+  .hz-tag.t-plan{background:#3f7d6d}
+  .hz-tx{flex:1;font-size:14px;line-height:1.5;color:var(--text);word-break:break-word}
+  .hz-del{
+    flex:none;border:0;background:transparent;color:var(--muted);
+    font-size:17px;line-height:1;cursor:pointer;padding:0 2px;
+  }
+  .hz-empty{color:var(--muted);font-size:13px;padding:18px 4px;text-align:center;line-height:1.7}
+  .hz-empty.small{padding:8px 4px;font-size:12px}
+  .hz-zone{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+  .hz-zt{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:8px}
+  .hz-zt span{color:var(--muted);font-weight:400}
 
   .btn[hidden]{display:none!important}
   .sync-label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
@@ -264,6 +296,8 @@
     .m-tab{font-size:14px;padding:0 2px}
     #m-harvest-view .m-card{overflow-y:auto}
     .hz-area{font-size:16px;min-height:120px}
+    .hz-in{font-size:16px}
+    #m-harvest-view .hz-list{flex:1 1 auto}
     /* 卡片撑满剩余高度，事项行均匀拉开，添加入口贴卡片底部 */
     .m-card{display:flex;flex-direction:column;flex:1 1 auto}
     .m-card h2,.m-stat,.m-label,.m-add,.m-clear{flex:none}
@@ -425,7 +459,7 @@ function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace
 
 /* ---------- 周切换：0=本周 -1=上周 +1=下周 ---------- */
 function emptyData(){
-  var d = { days: [], review: '', harvest: { learn:'', insight:'', plan:'' } };
+  var d = { days: [], review: '', harvest: { items: [] } };
   for (var i = 0; i < 7; i++) d.days.push([{t:'',done:false},{t:'',done:false},{t:'',done:false}]);
   return d;
 }
@@ -458,7 +492,8 @@ function loadWeek(off){
   if (b) b.textContent = navLabel;
   try { data = JSON.parse(localStorage.getItem(storageKey)); } catch (e) { data = null; }
   if (!data || !data.days || data.days.length !== 7) data = emptyData();
-  if (!data.harvest) data.harvest = { learn:'', insight:'', plan:'' };
+  var migrated = migrateHarvest(data);
+  if (migrated) { try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch (e) {} }
 }
 loadWeek(weekOffset);
 function save(){
@@ -608,21 +643,70 @@ function renderUndoneModal(){
   var el = document.getElementById('undoneModalBody');
   if (el) el.innerHTML = undoneHTML();
 }
-/* ---------- 本周收获 ---------- */
-var HARVEST_FIELDS = [
-  {k:'learn',   t:'本周学到的', ph:'本周新学的知识点、读到的内容、学到的技能…'},
-  {k:'insight', t:'关键感悟',   ph:'本周最重要的体会、想通的事、踩过的坑…'},
-  {k:'plan',    t:'下周实践',   ph:'下周打算怎么做，具体要落实的动作…'}
+/* ---------- 本周收获：随手写一条 + 轻分类 ---------- */
+var HARVEST_TYPES = [
+  {k:'learn',   t:'学到的'},
+  {k:'insight', t:'感悟'},
+  {k:'plan',    t:'实践'}
 ];
-function harvestHTML(compact){
-  if (!data.harvest) data.harvest = { learn:'', insight:'', plan:'' };
-  var h = compact ? '' : '<h2>' + weekLabel(weekOffset) + '收获</h2>'
-        + '<div class="m-label">' + week[0][2] + ' – ' + week[6][2] + ' · 自动保存 · 云同步</div>';
-  HARVEST_FIELDS.forEach(function(f){
-    h += '<div class="hz-field"><label class="hz-label">' + f.t + '</label>'
-       + '<textarea class="hz-area" placeholder="' + f.ph + '" oninput="setHarvest(\'' + f.k + '\',this.value)">'
-       + esc(data.harvest[f.k] || '') + '</textarea></div>';
+var HARVEST_ZONES = [
+  {k:'learn',   t:'本周学到的'},
+  {k:'insight', t:'关键感悟'},
+  {k:'plan',    t:'下周实践'}
+];
+function newHarvestItem(text, type){
+  return { id:'h' + Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+           text:text, type:type || 'learn', ts:Date.now() };
+}
+/* 旧数据 {learn,insight,plan} -> {items:[]}，按行拆成多条，不丢内容 */
+function migrateHarvest(d){
+  var h = d.harvest;
+  if (!h) { d.harvest = {items:[]}; return true; }
+  if (Array.isArray(h.items)) return false;
+  var items = [];
+  HARVEST_ZONES.forEach(function(z){
+    var v = String(h[z.k] || '').trim();
+    if (v) v.split(/\r?\n/).forEach(function(line){
+      line = String(line).trim();
+      if (line) items.push(newHarvestItem(line, z.k));
+    });
   });
+  d.harvest = {items:items};
+  return true;
+}
+function harvestNote(it){
+  var tag = HARVEST_TYPES.filter(function(x){ return x.k === it.type; })[0] || HARVEST_TYPES[0];
+  return '<div class="hz-note">'
+       + '<button class="hz-tag t-' + tag.k + '" title="点一下切换分类" onclick="cycleHarvestType(\'' + it.id + '\')">' + tag.t + '</button>'
+       + '<span class="hz-tx">' + esc(it.text) + '</span>'
+       + '<button class="hz-del" title="删除这一条" onclick="delHarvestItem(\'' + it.id + '\')">×</button>'
+       + '</div>';
+}
+function harvestQuick(which){
+  return '<div class="hz-quick">'
+       + '<input class="hz-in" id="hzInput-' + which + '" placeholder="想到什么，写一条…（回车即存）"'
+       + ' onkeydown="if(event.key===\'Enter\'){addHarvestItem(\'' + which + '\')}">'
+       + '<button class="hz-add" onclick="addHarvestItem(\'' + which + '\')">记一条</button>'
+       + '</div>';
+}
+function harvestHTML(compact){
+  var items = (data.harvest && data.harvest.items) || [];
+  var which = compact ? 'desk' : 'mobile';
+  var h = compact ? '' : '<h2>' + weekLabel(weekOffset) + '收获</h2>'
+        + '<div class="m-label">' + week[0][2] + ' – ' + week[6][2] + ' · ' + items.length + ' 条 · 自动保存 · 云同步</div>';
+  h += harvestQuick(which);
+  if (!items.length) return h + '<div class="hz-empty">还没有记录。<br>想到什么就写一条，回车即存。</div>';
+  if (compact){
+    HARVEST_ZONES.forEach(function(z){
+      var list = items.filter(function(it){ return it.type === z.k; });
+      h += '<div class="hz-zone"><div class="hz-zt">' + z.t + ' <span>' + list.length + '</span></div>'
+         + (list.length ? list.map(harvestNote).join('') : '<div class="hz-empty small">这一区还没有</div>')
+         + '</div>';
+    });
+  } else {
+    var sorted = items.slice().sort(function(a,b){ return (b.ts || 0) - (a.ts || 0); });
+    h += '<div class="hz-list">' + sorted.map(harvestNote).join('') + '</div>';
+  }
   return h;
 }
 function renderHarvest(){
@@ -632,9 +716,29 @@ function renderHarvest(){
   var r = document.getElementById('hd-range');
   if (r) r.textContent = rangeText;
 }
-function setHarvest(k, v){
-  if (!data.harvest) data.harvest = { learn:'', insight:'', plan:'' };
-  data.harvest[k] = v; save();
+function addHarvestItem(which){
+  var el = document.getElementById('hzInput-' + which);
+  if (!el) return;
+  var v = String(el.value || '').trim();
+  if (!v) { el.focus(); return; }
+  if (!data.harvest || !Array.isArray(data.harvest.items)) data.harvest = {items:[]};
+  data.harvest.items.push(newHarvestItem(v, 'learn'));
+  save(); renderHarvest();
+  var again = document.getElementById('hzInput-' + which);
+  if (again) { again.value = ''; again.focus(); }
+}
+function cycleHarvestType(id){
+  var list = (data.harvest && data.harvest.items) || [];
+  var it = list.filter(function(x){ return x.id === id; })[0];
+  if (!it) return;
+  var i = HARVEST_TYPES.map(function(x){ return x.k; }).indexOf(it.type);
+  it.type = HARVEST_TYPES[(i + 1) % HARVEST_TYPES.length].k;
+  save(); renderHarvest();
+}
+function delHarvestItem(id){
+  if (!confirm('删除这一条收获？')) return;
+  data.harvest.items = ((data.harvest && data.harvest.items) || []).filter(function(x){ return x.id !== id; });
+  save(); renderHarvest();
 }
 function openHarvest(){ renderHarvest(); document.getElementById('drawerMask').hidden = false; document.getElementById('harvestDrawer').hidden = false; }
 function closeHarvest(){ document.getElementById('drawerMask').hidden = true; document.getElementById('harvestDrawer').hidden = true; }
