@@ -198,6 +198,31 @@
   }
   .u-scroll{max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 
+  /* ---------- 本周收获：桌面侧栏 + 手机 tab ---------- */
+  .drawer-mask{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:120}
+  .drawer-mask[hidden]{display:none!important}
+  .harvest-drawer{
+    position:fixed;top:0;right:0;bottom:0;width:min(460px,92vw);z-index:121;
+    background:var(--bg);border-left:1px solid var(--line);box-shadow:-8px 0 28px rgba(0,0,0,.18);
+    padding:22px;overflow-y:auto;
+  }
+  .harvest-drawer[hidden]{display:none!important}
+  .hd-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}
+  .hd-head h2{margin:0;font-size:19px}
+  .hd-close{
+    flex:none;width:36px;height:36px;border:1px solid var(--line);background:var(--card);
+    border-radius:8px;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;
+  }
+  .hd-sub{font-size:12px;color:var(--muted);margin:0 0 16px}
+  .hz-field{margin-bottom:18px}
+  .hz-label{display:block;font-size:14px;font-weight:700;color:var(--accent);margin-bottom:8px}
+  .hz-area{
+    width:100%;min-height:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;
+    color:var(--text);font:inherit;font-size:14px;line-height:1.65;padding:12px;resize:vertical;outline:none;
+  }
+  .hz-area:focus{border-color:var(--accent)}
+  .hz-tip{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 14px}
+
   .btn[hidden]{display:none!important}
   .sync-label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
   .sync-input{
@@ -232,9 +257,13 @@
     }
     .toolbar,.sheet{display:none!important}
     .mobile-wrap{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-    #m-day-view,#m-week-view,#m-undone-view{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+    #m-day-view,#m-week-view,#m-undone-view,#m-harvest-view{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
     .m-card.undone-card{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch}
     .m-jump{flex:none}
+    .m-tabs{gap:6px}
+    .m-tab{font-size:14px;padding:0 2px}
+    #m-harvest-view .m-card{overflow-y:auto}
+    .hz-area{font-size:16px;min-height:120px}
     /* 卡片撑满剩余高度，事项行均匀拉开，添加入口贴卡片底部 */
     .m-card{display:flex;flex-direction:column;flex:1 1 auto}
     .m-card h2,.m-stat,.m-label,.m-add,.m-clear{flex:none}
@@ -253,7 +282,7 @@
   @page{size:A4 landscape;margin:5mm}
   @media print{
     html,body{background:#fff!important;color:#000!important;padding:0!important;margin:0!important;display:block!important}
-    .toolbar,.add,.mobile-wrap,.install-help,.modal-mask{display:none!important}
+    .toolbar,.add,.mobile-wrap,.install-help,.modal-mask,.drawer-mask,.harvest-drawer{display:none!important}
     .sheet{width:287mm!important;height:200mm!important;background:#fff!important;border-color:#000!important;display:grid!important}
     .cell{border-color:#000!important}
     .meta,.stats,.stats .undone,.item input,.week .review{color:#000!important;background:transparent!important}
@@ -291,6 +320,7 @@
     </div>
     <div class="tools">
       <button class="btn ghost" onclick="openUndone()">未完成汇总</button>
+      <button class="btn ghost" onclick="openHarvest()">本周收获</button>
       <button class="btn ghost" onclick="openSync()">云同步</button>
       <button class="btn" onclick="window.print()">打印这张表</button>
       <button class="btn ghost" onclick="clearWeek()">清空本周</button>
@@ -319,6 +349,7 @@
       <button class="m-tab active" id="tab-day" onclick="setView('day')">按日</button>
       <button class="m-tab" id="tab-week" onclick="setView('week')">按周</button>
       <button class="m-tab" id="tab-undone" onclick="setView('undone')">未完成<span class="badge" id="u-badge"></span></button>
+      <button class="m-tab" id="tab-harvest" onclick="setView('harvest')">收获</button>
     </div>
     <div id="m-day-view">
       <div class="day-strip" id="day-strip"></div>
@@ -332,15 +363,19 @@
       <div class="m-card undone-card" id="undone-card"></div>
       <button class="m-clear" onclick="clearWeek()">清空本周记录</button>
     </div>
+    <div id="m-harvest-view" style="display:none">
+      <div class="m-card" id="harvest-card"></div>
+      <button class="m-clear" onclick="clearWeek()">清空本周记录</button>
+    </div>
   </div>
 
   <details class="install-help">
-    <summary>装到手机桌面（一次设置，以后点图标直接打开）</summary>
+    <summary>装到手机桌面（小米已验证路径，点开看两步）</summary>
     <div class="ih-body">
-      <p><b>小米 / 华为 / OPPO / vivo 自带浏览器</b>：底部菜单「⋮ / 三横线」→ <b>添加到桌面</b> → 若弹出两个选项，务必选 <b>「安装网页应用」</b>（不要选「创建快捷方式」，那只是个书签）。</p>
-      <p><b>菜单里没有「安装网页应用」</b>：用 Chrome 打开本页 → 右上「⋮」→ <b>安装应用 / 添加到主屏幕</b>。</p>
-      <p><b>桌面没出现图标</b>：系统设置 → 应用权限 → 找到该浏览器 → 允许「创建桌面快捷方式」，再回来重做一次。</p>
-      <p class="ih-note">图标为绿底白色「7」。若装过旧版，先长按卸载旧图标并清一次浏览器缓存，再按上面重装。</p>
+      <p><b>第一步（关键）：先开权限</b> → 设置 → 应用设置 → 应用管理 → 小米浏览器 → 权限 → 其他权限 → <b>「桌面快捷方式」= 始终允许</b>。不开这步，点安装会静默失败。</p>
+      <p><b>第二步</b>：在本页底部菜单「⋮ / 三横线」→ <b>添加到桌面</b> → 两个选项里选 <b>「创建快捷方式」</b>。</p>
+      <p><b>不要选「安装网页应用」</b>：国内小米没有 Google 服务，那项会显示「已安装」却不生成图标。选「创建快捷方式」后桌面出现绿底白色 7 即成功，带地址栏也正常。</p>
+      <p class="ih-note">本页地址就是已经装成功过的同一路径，别换地址。</p>
     </div>
   </details>
 
@@ -374,6 +409,14 @@
     </div>
   </div>
 
+  <div class="drawer-mask" id="drawerMask" hidden onclick="closeHarvest()"></div>
+  <aside class="harvest-drawer" id="harvestDrawer" hidden>
+    <div class="hd-head"><h2>本周收获</h2><button class="hd-close" onclick="closeHarvest()" aria-label="关闭">×</button></div>
+    <p class="hd-sub" id="hd-range">—</p>
+    <p class="hz-tip">按周保存，跟随右上角齿轮的云同步，手机电脑互通。打印 A4 时会单独出一张「本周收获」专页。</p>
+    <div id="drawerHarvest"></div>
+  </aside>
+
 <script>
 var dayNames = ['周一','周二','周三','周四','周五','周六','周日'];
 function pad(n){ return n < 10 ? '0' + n : '' + n; }
@@ -382,7 +425,7 @@ function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace
 
 /* ---------- 周切换：0=本周 -1=上周 +1=下周 ---------- */
 function emptyData(){
-  var d = { days: [], review: '' };
+  var d = { days: [], review: '', harvest: { learn:'', insight:'', plan:'' } };
   for (var i = 0; i < 7; i++) d.days.push([{t:'',done:false},{t:'',done:false},{t:'',done:false}]);
   return d;
 }
@@ -415,6 +458,7 @@ function loadWeek(off){
   if (b) b.textContent = navLabel;
   try { data = JSON.parse(localStorage.getItem(storageKey)); } catch (e) { data = null; }
   if (!data || !data.days || data.days.length !== 7) data = emptyData();
+  if (!data.harvest) data.harvest = { learn:'', insight:'', plan:'' };
 }
 loadWeek(weekOffset);
 function save(){
@@ -470,11 +514,13 @@ function setView(v){
   document.getElementById('m-day-view').style.display = v === 'day' ? '' : 'none';
   document.getElementById('m-week-view').style.display = v === 'week' ? '' : 'none';
   document.getElementById('m-undone-view').style.display = v === 'undone' ? '' : 'none';
-  ['day','week','undone'].forEach(function(k){
+  document.getElementById('m-harvest-view').style.display = v === 'harvest' ? '' : 'none';
+  ['day','week','undone','harvest'].forEach(function(k){
     document.getElementById('tab-' + k).className = 'm-tab' + (v === k ? ' active' : '');
   });
   if (v === 'week') renderWeek();
   if (v === 'undone') renderUndone();
+  if (v === 'harvest') renderHarvest();
 }
 function jumpUndone(){ setView('undone'); }
 function jumpDay(i){ curDay = i; setView('day'); renderDay(); }
@@ -562,6 +608,36 @@ function renderUndoneModal(){
   var el = document.getElementById('undoneModalBody');
   if (el) el.innerHTML = undoneHTML();
 }
+/* ---------- 本周收获 ---------- */
+var HARVEST_FIELDS = [
+  {k:'learn',   t:'本周学到的', ph:'本周新学的知识点、读到的内容、学到的技能…'},
+  {k:'insight', t:'关键感悟',   ph:'本周最重要的体会、想通的事、踩过的坑…'},
+  {k:'plan',    t:'下周实践',   ph:'下周打算怎么做，具体要落实的动作…'}
+];
+function harvestHTML(compact){
+  if (!data.harvest) data.harvest = { learn:'', insight:'', plan:'' };
+  var h = compact ? '' : '<h2>' + weekLabel(weekOffset) + '收获</h2>'
+        + '<div class="m-label">' + week[0][2] + ' – ' + week[6][2] + ' · 自动保存 · 云同步</div>';
+  HARVEST_FIELDS.forEach(function(f){
+    h += '<div class="hz-field"><label class="hz-label">' + f.t + '</label>'
+       + '<textarea class="hz-area" placeholder="' + f.ph + '" oninput="setHarvest(\'' + f.k + '\',this.value)">'
+       + esc(data.harvest[f.k] || '') + '</textarea></div>';
+  });
+  return h;
+}
+function renderHarvest(){
+  var a = document.getElementById('harvest-card'), b = document.getElementById('drawerHarvest');
+  if (a) a.innerHTML = harvestHTML(false);
+  if (b) b.innerHTML = harvestHTML(true);
+  var r = document.getElementById('hd-range');
+  if (r) r.textContent = rangeText;
+}
+function setHarvest(k, v){
+  if (!data.harvest) data.harvest = { learn:'', insight:'', plan:'' };
+  data.harvest[k] = v; save();
+}
+function openHarvest(){ renderHarvest(); document.getElementById('drawerMask').hidden = false; document.getElementById('harvestDrawer').hidden = false; }
+function closeHarvest(){ document.getElementById('drawerMask').hidden = true; document.getElementById('harvestDrawer').hidden = true; }
 function openUndone(){ renderUndoneModal(); document.getElementById('undoneModal').hidden = false; }
 function closeUndone(){ document.getElementById('undoneModal').hidden = true; }
 function updateUndoneBadge(){
@@ -574,10 +650,13 @@ function refresh(){
   render();
   if (view === 'day') renderDay();
   else if (view === 'week') renderWeek();
-  else renderUndone();
+  else if (view === 'undone') renderUndone();
+  else if (view === 'harvest') renderHarvest();
   updateUndoneBadge();
   var m = document.getElementById('undoneModal');
   if (m && !m.hidden) renderUndoneModal();
+  var d = document.getElementById('harvestDrawer');
+  if (d && !d.hidden) renderHarvest();
 }
 function shiftWeek(n){
   var off = weekOffset + n;
@@ -610,7 +689,7 @@ function clearWeek(){
   data = emptyData();
   save(); refresh();
 }
-render(); renderDay(); updateUndoneBadge();
+render(); renderDay(); renderHarvest(); updateUndoneBadge();
 
 /* ---------- 云同步（Gist） ---------- */
 var SYNC_CFG = 'a4-week-workbench-sync-v1';
